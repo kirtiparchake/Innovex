@@ -140,11 +140,16 @@ function setMinDate() {
 
 // ========== AUTHENTICATION FUNCTIONS ==========
 function switchAuthTab(tab) {
-    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+    // Toggle auth tab buttons and forms using data-tab
+    document.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    document.querySelectorAll('.auth-form').forEach(f => f.classList.toggle('active', f.id === tab + 'Form'));
+}
 
-    event.target.classList.add('active');
-    document.getElementById(tab + 'Form').classList.add('active');
+function openAuthFromLanding(tab) {
+    // Show auth page and switch to requested tab
+    document.getElementById('landingPage').style.display = 'none';
+    document.getElementById('authPage').style.display = 'block';
+    switchAuthTab(tab);
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -222,6 +227,11 @@ function handleRegister(e) {
         license: role === 'doctor' ? document.getElementById('regLicense').value : null
     };
 
+    // Assign a persistent patient token that includes their id
+    if (role === 'patient') {
+        newUser.patientToken = 'TOK' + newUser.id;
+    }
+
     users.push(newUser);
     localStorage.setItem('users', JSON.stringify(users));
 
@@ -270,6 +280,18 @@ function checkLogin() {
     }
 }
 
+// If not logged in, show the landing page
+document.addEventListener('DOMContentLoaded', function() {
+    const saved = localStorage.getItem('currentUser');
+    if (!saved) showLanding();
+});
+
+function showLanding() {
+    document.getElementById('authPage').style.display = 'none';
+    document.getElementById('dashboardPage').style.display = 'none';
+    document.getElementById('landingPage').style.display = 'block';
+}
+
 function logout() {
     if (confirm('Are you sure you want to logout?')) {
         currentUser = null;
@@ -286,7 +308,11 @@ function showDashboard() {
     document.getElementById('dashboardPage').style.display = 'block';
 
     const roleLabel = currentUser.role === 'doctor' ? '👨‍⚕️ Dr.' : '🩺';
-    document.getElementById('userGreeting').textContent = `${roleLabel} ${currentUser.name}`;
+    let greeting = `${roleLabel} ${currentUser.name}`;
+    if (currentUser.role === 'patient' && currentUser.patientToken) {
+        greeting += ` | Token: ${currentUser.patientToken}`;
+    }
+    document.getElementById('userGreeting').textContent = greeting;
 
     if (currentUser.role === 'patient') {
         document.getElementById('patientMenu').style.display = 'block';
@@ -296,7 +322,9 @@ function showDashboard() {
     } else {
         document.getElementById('patientMenu').style.display = 'none';
         document.getElementById('doctorMenu').style.display = 'block';
-        document.getElementById('patientDash').style.display = 'none';
+            // update profile icons with stored details
+            updateProfileIcons();
+            document.getElementById('userGreeting').textContent = greeting;
         document.getElementById('doctorDash').style.display = 'block';
     }
 
@@ -310,8 +338,7 @@ function switchPage(page) {
 
     document.querySelectorAll('.sidebar-item').forEach(item => item.classList.remove('active'));
     event.target.closest('.sidebar-item').classList.add('active');
-
-    if (page === 'my-appointments' || page === 'appointments') initMyAppointments();
+    if (page === 'my-appointments') initMyAppointments();
     if (page === 'services') loadServices();
     if (page === 'doctors') loadDoctorsList();
     if (page === 'treatments') loadTreatments();
@@ -329,6 +356,43 @@ function updateDashboard() {
 
 // ========== PATIENT DASHBOARD ==========
 function updatePatientDash() {
+        function showProfileModal(kind) {
+            const modal = document.getElementById('profileModal');
+            const title = document.getElementById('profileTitle');
+            const content = document.getElementById('profileContent');
+            content.innerHTML = '';
+            if (!currentUser) {
+                alert('No user logged in');
+                return;
+            }
+
+            if (kind === 'patient') {
+                title.textContent = 'Patient Profile';
+                const token = currentUser.patientToken || '—';
+                content.innerHTML = `
+                    <p><strong>Name:</strong> ${currentUser.name}</p>
+                    <p><strong>Email:</strong> ${currentUser.email}</p>
+                    <p><strong>Phone:</strong> ${currentUser.phone || '—'}</p>
+                    <p><strong>Token:</strong> <span style="color:var(--primary); font-weight:700">${token}</span></p>
+                `;
+            } else if (kind === 'doctor') {
+                title.textContent = 'Doctor Profile';
+                content.innerHTML = `
+                    <p><strong>Name:</strong> ${currentUser.name}</p>
+                    <p><strong>Email:</strong> ${currentUser.email}</p>
+                    <p><strong>Phone:</strong> ${currentUser.phone || '—'}</p>
+                    <p><strong>Specialization:</strong> ${currentUser.spec || '—'}</p>
+                    <p><strong>License:</strong> ${currentUser.license || '—'}</p>
+                `;
+            }
+
+            modal.style.display = 'flex';
+        }
+
+        function closeProfileModal() {
+            const modal = document.getElementById('profileModal');
+            if (modal) modal.style.display = 'none';
+        }
     const myAppts = appointments.filter(a => a.patientId === currentUser.id);
     const upcoming = myAppts.filter(a => new Date(a.date) >= new Date()).length;
     const completed = myAppts.filter(a => a.status === 'completed').length;
@@ -523,12 +587,9 @@ function displayDoctors(doctors) {
 
 // ========== BOOKING LOGIC ==========
 function bookConsultation(docId, docName, docSpec) {
-    const doc = sampleDoctors.find(d => d.id === docId);
-    document.getElementById('regDoctorSelect').value = docId;
-    document.getElementById('regDoctorSpec').value = docSpec;
-    
+    // Open the scheduling page then select the doctor once the page is rendered
     switchPage('my-appointments');
-    document.getElementById('regDoctorSelect').focus();
+    setTimeout(() => selectScheduleDoctor(docId), 100);
 }
 
 // ========== APPOINTMENT MODAL ==========
@@ -761,11 +822,99 @@ function loadAppointmentHistory() {
                     <span><i class="fas fa-hourglass"></i> <strong>Wait:</strong> ~${appt.estimatedWaitTime}m</span>
                     <span><i class="fas fa-rupee-sign"></i> <strong>Fee:</strong> ₹${appt.consultationFee}</span>
                 </div>
+                <div style="margin-top: 0.75rem; display:flex; gap:8px;">
+                    <button class="btn btn-primary btn-small" onclick="trackAppointment(${appt.id})"><i class="fas fa-location-arrow"></i> Track</button>
+                    ${appt.status !== 'cancelled' ? `<button class="btn btn-secondary btn-small" onclick="viewAppointmentDetails(${appt.id})">Details</button>` : ''}
+                </div>
             </div>
         `;
     }).join('') || '<p style="text-align: center; color: #999;">No appointments yet</p>';
     
     document.getElementById('appointmentHistory').innerHTML = html;
+}
+
+let _trackInterval = null;
+function trackAppointment(id) {
+    const appt = appointments.find(a => a.id === id);
+    if (!appt) return alert('Appointment not found');
+
+    // Navigate to track page
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    // Create track page if missing
+    if (!document.getElementById('track-appointment')) {
+        const container = document.createElement('div');
+        container.className = 'page';
+        container.id = 'track-appointment';
+        container.innerHTML = `
+            <h2><i class="fas fa-location-arrow"></i> Track Appointment</h2>
+            <div id="trackContainer"></div>
+        `;
+        document.querySelector('.content').appendChild(container);
+    }
+    document.getElementById('track-appointment').classList.add('active');
+
+    const trackContainer = document.getElementById('trackContainer');
+    trackContainer.innerHTML = `
+        <div class="card">
+            <h3>Appointment Tracker</h3>
+            <p><strong>Doctor:</strong> ${appt.doctorName} (${appt.doctorSpec})</p>
+            <p><strong>Date:</strong> ${appt.date} | <strong>Time:</strong> ${appt.time}</p>
+            <p><strong>Token:</strong> #${appt.tokenNumber || 'N/A'}</p>
+            <div id="trackStatus" style="margin-top:1rem; padding:1rem; border-radius:0.5rem; background:#fff;"></div>
+            <div style="margin-top:1rem;"><button class="btn btn-secondary" onclick="stopTracking()">Stop Tracking</button></div>
+        </div>
+    `;
+
+    const statusEl = document.getElementById('trackStatus');
+    // Show live-like updates: simulate progression if status is pending/confirmed
+    function renderStatus(s) {
+        let html = `<p style="font-weight:600;">Status: <span style="color: var(--primary);">${s.toUpperCase()}</span></p>`;
+        if (s === 'pending') html += `<p>Waiting for doctor confirmation...</p>`;
+        if (s === 'confirmed') html += `<p>Appointment confirmed. Please arrive on time.</p>`;
+        if (s === 'in-progress') html += `<p>Your consultation is in progress.</p>`;
+        if (s === 'completed') html += `<p>Appointment completed. Thank you!</p>`;
+        if (s === 'cancelled') html += `<p style="color:#c44;">This appointment was cancelled.</p>`;
+        statusEl.innerHTML = html;
+    }
+
+    renderStatus(appt.status || 'pending');
+
+    // If appointment already completed/cancelled, do not simulate
+    if (['completed', 'cancelled'].includes(appt.status)) return;
+
+    // Clear any previous interval
+    if (_trackInterval) clearInterval(_trackInterval);
+
+    // Simulate real-time updates every 8 seconds for demo purposes
+    let steps = ['pending', 'confirmed', 'in-progress', 'completed'];
+    let idx = Math.max(0, steps.indexOf(appt.status));
+    _trackInterval = setInterval(() => {
+        if (idx < steps.length - 1) {
+            idx++;
+            appt.status = steps[idx];
+            localStorage.setItem('appointments', JSON.stringify(appointments));
+            renderStatus(appt.status);
+            updateDashboard();
+            loadAppointmentHistory();
+            loadAppointments();
+        } else {
+            clearInterval(_trackInterval);
+            _trackInterval = null;
+        }
+    }, 8000);
+}
+
+function stopTracking() {
+    if (_trackInterval) clearInterval(_trackInterval);
+    _trackInterval = null;
+    // Go back to my-appointments
+    switchPage('my-appointments');
+}
+
+function viewAppointmentDetails(id) {
+    const appt = appointments.find(a => a.id === id);
+    if (!appt) return alert('Appointment not found');
+    alert(`Appointment Details:\nDoctor: ${appt.doctorName}\nDate: ${appt.date} ${appt.time}\nReason: ${appt.reason}\nStatus: ${appt.status}`);
 }
 
 window.onclick = function(event) {

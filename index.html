@@ -4,12 +4,67 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MediYantra - Clinic Management System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+    <!-- ===== LANDING PAGE ===== -->
+    <div id="landingPage">
+        <header class="landing-hero">
+            <div class="landing-hero-inner">
+                <div class="hero-copy">
+                    <h1>Welcome to MediYantra</h1>
+                    <p class="lead">Smart clinic management — hassle-free appointments, digital tokens, and insightful doctor analytics. Built for patients and clinicians.</p>
+                    <div class="hero-ctas">
+                        <button class="btn btn-primary" onclick="openAuthFromLanding('register')"><i class="fas fa-user-plus"></i> Create Account</button>
+                        <button class="btn btn-secondary" onclick="openAuthFromLanding('login')"><i class="fas fa-sign-in-alt"></i> Sign In</button>
+                    </div>
+                </div>
+                <div class="hero-art">
+                    <img src="hero-illustration.png" alt="Clinic illustration" class="hero-img">
+                </div>
+            </div>
+        </header>
+
+        <section class="landing-features">
+            <div class="feature-grid">
+                <div class="feature">
+                    <i class="fas fa-ticket-alt feature-icon"></i>
+                    <h3>Digital Token System</h3>
+                    <p>Get a personal token on registration and track your visit in real-time.</p>
+                </div>
+                <div class="feature">
+                    <i class="fas fa-calendar-check feature-icon"></i>
+                    <h3>Smart Scheduling</h3>
+                    <p>Choose preferred doctors, dates and time slots with live availability.</p>
+                </div>
+                <div class="feature">
+                    <i class="fas fa-bell feature-icon"></i>
+                    <h3>Instant Notifications</h3>
+                    <p>Receive timely updates about confirmations, delays and reminders.</p>
+                </div>
+                <div class="feature">
+                    <i class="fas fa-chart-line feature-icon"></i>
+                    <h3>Doctor Insights</h3>
+                    <p>Doctors get analytics to manage schedules and reduce waiting times.</p>
+                </div>
+            </div>
+        </section>
+
+        <footer class="landing-footer">
+            <div>© <strong>MediYantra</strong> — Reliable clinic management</div>
+            <div class="footer-links">
+                <a onclick="openAuthFromLanding('register')">Register</a>
+                <a onclick="openAuthFromLanding('login')">Login</a>
+            </div>
+        </footer>
+    </div>
+
     <!-- ===== AUTHENTICATION PAGE ===== -->
-    <div id="authPage">
+    <div id="authPage" style="display: none;">
         <div class="auth-container">
             <div class="auth-left">
                 <div class="auth-logo">
@@ -39,13 +94,16 @@
 
             <div class="auth-right">
                 <div class="auth-tabs">
-                    <button class="auth-tab active" onclick="switchAuthTab('login')">
+                    <button class="auth-tab active" data-tab="login" onclick="switchAuthTab('login')">
                         <i class="fas fa-sign-in-alt"></i> Login
                     </button>
-                    <button class="auth-tab" onclick="switchAuthTab('register')">
+                    <button class="auth-tab" data-tab="register" onclick="switchAuthTab('register')">
                         <i class="fas fa-user-plus"></i> Register
                     </button>
                 </div>
+                    <div style="margin-left:auto; margin-top: 0.5rem;">
+                        <button class="btn btn-light" onclick="showLanding()"><i class="fas fa-home"></i> Back</button>
+                    </div>
 
                 <!-- Login Form -->
                 <form class="auth-form active" id="loginForm" onsubmit="handleLogin(event)">
@@ -156,6 +214,12 @@
             </div>
             <div class="navbar-user">
                 <span id="userGreeting"></span>
+                <button id="iconPatient" class="icon-btn" title="Patient Profile" style="display:none; margin-right:8px;" onclick="showProfileModal('patient')">
+                    <i class="fas fa-user-injured"></i>
+                </button>
+                <button id="iconDoctor" class="icon-btn" title="Doctor Profile" style="display:none; margin-right:8px;" onclick="showProfileModal('doctor')">
+                    <i class="fas fa-user-md"></i>
+                </button>
                 <button class="btn-logout" onclick="logout()">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
@@ -171,9 +235,7 @@
                     <div class="sidebar-item active" onclick="switchPage('dashboard')">
                         <i class="fas fa-chart-line"></i> Dashboard
                     </div>
-                    <div class="sidebar-item" onclick="switchPage('appointments')">
-                        <i class="fas fa-calendar-check"></i> Appointments
-                    </div>
+                    <!-- Appointments removed per request -->
 
                     <div id="patientMenu">
                         <div class="sidebar-item" onclick="switchPage('my-appointments')">
@@ -251,11 +313,7 @@
                         </div>
                     </div>
 
-                    <!-- Appointments Page - Hidden/Combined with My Appointments -->
-                    <div class="page" id="appointments" style="display: none;">
-                        <h2><i class="fas fa-calendar-check"></i> My Appointments</h2>
-                        <div id="appointmentsList"></div>
-                    </div>
+                    <!-- Appointments page removed -->
 
                     <!-- Appointment Registration Page -->
                     <div class="page" id="my-appointments">
@@ -291,6 +349,17 @@
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
                                     <div>
                                         <label><strong>Doctor:</strong></label>
+                                        <!-- Profile Modal -->
+                                        <div id="profileModal" class="modal" onclick="if(event.target===this) closeProfileModal()">
+                                            <div class="modal-card" id="profileCard">
+                                                <button class="close-btn" onclick="closeProfileModal()">✕</button>
+                                                <h3 id="profileTitle">Profile</h3>
+                                                <div id="profileContent">
+                                                    <!-- filled dynamically -->
+                                                </div>
+                                            </div>
+                                        </div>
+
                                         <p id="scheduleDisplayDoctor" style="padding: 0.7rem; background: #f5f5f5; border-radius: 0.4rem;">-- Not selected --</p>
                                     </div>
                                     <div>
